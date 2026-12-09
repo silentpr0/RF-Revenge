@@ -7,10 +7,13 @@ on:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    env:
+      PLATFORMIO_CORE_DIR: ${{ runner.temp }}/platformio-core
     steps:
       - uses: actions/checkout@v4
-      - uses: platformio/platformio-core-action@v1
-      - name: Host test
-        run: g++ -std=c++17 -Wall -Wextra -Isrc -DWIFI_DEAUTH_ENABLE=1 -DJAM_ENABLE=1 test/test_host.cpp -o /tmp/host_tests && /tmp/host_tests
-      - name: Build
-        run: pio run -e rfclown_alt
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install platformio
+      - name: Build, patch, rebuild and host test
+        run: ./tools/setup.sh

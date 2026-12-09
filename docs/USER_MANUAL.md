@@ -8,9 +8,10 @@ The hardware documentation credit belongs to [CiferTech's RF-Clown project](http
 
 ## Quick setup
 
-Connect the supported device by USB and work from the repository root. Prepare dependencies, validate or apply the guarded local patch when necessary, build, and run the host checks:
+Work from the repository root. Isolate PlatformIO's core directory, prepare dependencies, validate or apply the guarded patch, clean and rebuild, and run host checks:
 
 ```sh
+export PLATFORMIO_CORE_DIR="$HOME/.platformio-rf-revenge"
 ./tools/setup.sh
 ```
 
@@ -20,13 +21,13 @@ This command does not flash a device by default. To flash, first identify and ve
 ./tools/setup.sh --flash /dev/ttyUSB0
 ```
 
-The setup path prepares dependencies, performs its guarded patch handling as needed, builds the firmware, and runs host checks. For patch details, see [Patch reproduction](PATCH_REPRODUCTION.md).
+The platform release is pinned to `55.03.311`. Setup first builds to prepare dependencies, patches the core directory's `libnet80211.a` if needed, then cleans and rebuilds. Without the export, it modifies the shared `$HOME/.platformio` package, potentially affecting other projects; a `.bak-orig` backup is created if absent. For details, see [Patch reproduction](PATCH_REPRODUCTION.md).
 
 ## Hardware and build scope
 
 The documented hardware is an ESP32-based RF-Clown V2 with an SSD1306-class OLED, one status LED, three buttons, and up to three nRF24 radios. Safe boot powers down external radios. The firmware main menu contains `2.4G Wi-Fi Proximity`, `Wi-Fi De-Auth`, `2.4G Jam`, `Settings`, `About`, and `Diagnostics`; De-Auth and Jam are compile-gated and enabled in the current documented build.
 
-A completed setup, patch, build, host check, or flash establishes only that those local software steps completed. It does not establish RF behavior, permission, compatibility with other dependency versions, or suitability in every environment.
+A completed setup, patch, build, host check, or flash establishes only that those local software steps completed. It does not guarantee hardware operation or establish RF behavior, permission, compatibility with other dependency versions, or suitability in every environment.
 
 ## Controls
 
@@ -37,6 +38,8 @@ A completed setup, patch, build, host check, or flash establishes only that thos
 | Select hold | Go back, cancel, save Settings, or stop an active session, according to the active screen. |
 
 Use the on-screen labels as the immediate authority for the selected screen. When a control presents an arm warning or countdown, review it before proceeding; holding Select remains the stop or cancel path for an active session.
+
+**Serial warning:** In the current JAM-enabled build, uppercase `R` triggers an RPD self-test: if radio A is detected, it attempts to emit a constant carrier on radio B, channel 40. This runs outside the normal JAM arm warning, countdown, bounded session, and Select-hold stop flow. It does not arm the JAM watchdog; a hang before shutdown can leave transmission running. Do not send `R` inadvertently; isolate and authorize any such test. Not all transmission paths use the on-screen warning.
 
 ## Features and intended use
 
@@ -54,7 +57,7 @@ Hold Select on the Settings screen to save the LED enabled state, LED brightness
 
 ### Wi-Fi De-Auth
 
-`Wi-Fi De-Auth` is a Wi-Fi management-frame test control enabled by the current build. It derives selection data from a Wi-Fi scan, shows the selected channel and BSSID, then requires an explicit local arm warning and countdown before the selected session begins. Choose a duration from 30 seconds through 5 minutes. Hold Select to cancel during arming or stop an active session.
+`Wi-Fi De-Auth` is a Wi-Fi management-frame test control enabled by the current build. It derives selection data from a Wi-Fi scan, shows the selected channel and BSSID, then requires an explicit local arm warning and countdown before the selected session begins. Choose a duration from 30 seconds through 5 minutes using the interface. When the UI is in `DEAUTH`, serial commands `1`–`9` set the session cap to 10–90 seconds, respectively. Hold Select to cancel during arming or stop an active session.
 
 Use this control only after you have established permission for the equipment, network, site, spectrum, and activity. It does not promise that a client will disconnect or that any particular result will occur.
 
@@ -62,7 +65,7 @@ Use this control only after you have established permission for the equipment, n
 
 The user interface names this control `2.4 GHz JAM`. Up to three nRF24 radios can operate through it. Before a session, the interface presents an explicit local arm warning and countdown; select a duration from 30 seconds through 5 minutes, and hold Select to cancel or stop.
 
-The JAM path has a watchdog that cuts carrier/radio control when the main-loop heartbeat becomes stale. A session cannot start if that watchdog is unavailable. These controls bound the firmware session and provide a stop path; the controls do not establish or predict a physical RF effect.
+The JAM path has a watchdog that attempts to cut carrier/radio control when the main-loop heartbeat becomes stale; shutdown is not guaranteed under every failure. A session cannot start if that watchdog is unavailable. These controls aim to bound the firmware session and provide a stop path; they do not establish or predict a physical RF effect.
 
 ### GFSK MAP & KILL
 
